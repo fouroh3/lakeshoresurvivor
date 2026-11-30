@@ -1,7 +1,7 @@
 # Turbopack snapshots the build process environment in this cache. Exclude only that
 # non-published cache from secret scanning; keep scanning the generated app and bundles.
 [build]
-command = "if [ \"$CONTEXT\" = production ] && [ \"$SURVIVOR_MIGRATE_ONCE\" = true ]; then node scripts/migrate-supabase.mjs && npm run build; else npm run build; fi"
+command = "npm run build && npm run test:smoke"
 
 [build.environment]
 NODE_VERSION = "22"

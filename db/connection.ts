@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { getConnectionString } from "@netlify/database";
 import { Pool, types as pgTypes } from "pg";
 const require = createRequire(path.join(process.cwd(), "package.json"));
 
@@ -30,14 +29,14 @@ function createPool(): Pool {
     const { newDb } = require("pg-mem") as typeof import("pg-mem");
     const memoryDb = newDb({ autoCreateForeignKeyIndices: true });
     for (const migrationFile of ["0001_create_game.sql", "0002_draw_method.sql"]) {
-      const migration = readFileSync(path.join(process.cwd(), "netlify/database/migrations", migrationFile), "utf8");
+      const migration = readFileSync(path.join(process.cwd(), "db/migrations", migrationFile), "utf8");
       memoryDb.public.none(migration);
     }
     const { Pool: MemoryPool } = memoryDb.adapters.createPg();
     return new MemoryPool() as unknown as Pool;
   }
-  const connectionString = process.env.DATABASE_URL || getConnectionString();
-  if (!connectionString) throw new Error("The Netlify Postgres database is not connected yet.");
+  const connectionString = process.env.SURVIVOR_DATABASE_URL;
+  if (!connectionString) throw new Error("The Supabase database is not connected yet.");
   return new Pool({ connectionString, max: 5, idleTimeoutMillis: 10_000 });
 }
 
@@ -89,6 +88,5 @@ export function database() {
 
 export function databaseConfigured() {
   if (process.env.SURVIVOR_TEST === "true") return true;
-  try { return Boolean(process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL || getConnectionString()); }
-  catch { return false; }
+  return Boolean(process.env.SURVIVOR_DATABASE_URL);
 }
