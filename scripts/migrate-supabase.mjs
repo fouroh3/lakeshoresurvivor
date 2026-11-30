@@ -6,9 +6,17 @@ const tables = ['seasons','participants','teams','entries','elimination_schedule
 const sourceUrl = process.env.SURVIVOR_LEGACY_DATABASE_URL;
 const targetUrl = process.env.SURVIVOR_DATABASE_URL;
 if (!sourceUrl || !targetUrl || !process.env.SURVIVOR_MIGRATE_ONCE || process.env.CONTEXT !== 'production') throw new Error('Migration requires explicit production opt-in and both URLs');
-if (!new URL(targetUrl).hostname.endsWith('.supabase.com') || new URL(sourceUrl).hostname === new URL(targetUrl).hostname) throw new Error('Unexpected database hosts');
-const source = new pg.Client({connectionString:sourceUrl, connectionTimeoutMillis:15000});
-const target = new pg.Client({connectionString:targetUrl, connectionTimeoutMillis:15000});
+function validateUrl(value, name) {
+ let parsed;
+ try { parsed = new URL(value.trim()); } catch { throw new Error(name + ' is not a valid PostgreSQL URL'); }
+ if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !parsed.hostname || !parsed.username || !parsed.password) throw new Error(name + ' must contain a complete PostgreSQL connection URI');
+ return parsed;
+}
+const destination = validateUrl(targetUrl, 'SURVIVOR_DATABASE_URL');
+const origin = validateUrl(sourceUrl, 'SURVIVOR_LEGACY_DATABASE_URL');
+if (!destination.hostname.endsWith('.supabase.com') || origin.hostname === destination.hostname) throw new Error('Unexpected database hosts');
+const source = new pg.Client({connectionString:sourceUrl.trim(), connectionTimeoutMillis:15000});
+const target = new pg.Client({connectionString:targetUrl.trim(), connectionTimeoutMillis:15000});
 try {
  await source.connect(); await target.connect();
  await source.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
