@@ -12,6 +12,7 @@ const sessionSecret = randomBytes(48).toString("base64url");
 const passwordHash = pbkdf2Sync(password, salt, 310000, 32, "sha256");
 const passwordEnv = {
   ...process.env,
+  ORGANIZER_PASSWORD: "",
   SURVIVOR_TEST: "true",
   SURVIVOR_TEST_DATE: "2026-12-07",
   ORGANIZER_PASSWORD_SALT: salt.toString("base64"),
