@@ -187,8 +187,7 @@ async function assignedTeams(seasonId: string) {
   const database = requireDb();
   const entries = await database.prepare("SELECT id, participant_id, card_type FROM entries WHERE season_id = ? AND status = 'active' ORDER BY id").bind(seasonId).all<{ id: string; participant_id: string; card_type: string }>();
   if ((entries.results ?? []).length < 2) throw new Error("At least two paid entries are needed to form teams.");
-  const uncollected = await database.prepare("SELECT COUNT(*) AS n FROM entries WHERE season_id = ? AND status = 'active' AND collected_at IS NULL").bind(seasonId).first<{ n: number }>();
-  if ((uncollected?.n ?? 0) > 0) throw new Error("Confirm collection of every $25 gift card before creating teams.");
+  // Collection is tracked independently so teams can be formed before late cards arrive.
   const participantCounts = new Map<string, number>();
   for (const entry of entries.results ?? []) participantCounts.set(entry.participant_id, (participantCounts.get(entry.participant_id) ?? 0) + 1);
   // Place multi-entry participants first so the separate-team constraint is
