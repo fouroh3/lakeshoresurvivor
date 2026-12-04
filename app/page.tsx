@@ -85,10 +85,14 @@ function makeDemoData(): Data {
 async function renderSharePoster(data: Data): Promise<Blob> {
   const alive = data.entries.filter((entry) => entry.status === "active");
   const groups = data.teams.map((team) => ({ team, members: data.entries.filter((entry) => entry.teamId === team.id).sort((a, b) => Number(a.status !== "active") - Number(b.status !== "active") || a.name.localeCompare(b.name) || a.entryNumber - b.entryNumber) })).filter((group) => group.members.length);
-  const cardHeights = groups.map(({ members }) => 68 + members.length * 27 + 12);
-  const columnHeights = [0, 0]; cardHeights.forEach((height, index) => { columnHeights[index % 2] += height; });
+  const cardHeights = groups.map(({ members }) => 68 + members.length * 27);
+  const cardGap = 12, cardTop = 790;
+  const rowHeights: number[] = [];
+  for (let index = 0; index < groups.length; index += 2) rowHeights.push(Math.max(cardHeights[index] ?? 0, cardHeights[index + 1] ?? 0));
+  const rosterHeight = rowHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, rowHeights.length - 1) * cardGap;
+  const footerY = cardTop + rosterHeight + 44;
   const canvas = document.createElement("canvas");
-  canvas.width = 1080; canvas.height = Math.max(2300, 790 + Math.max(...columnHeights, 0) + 150);
+  canvas.width = 1080; canvas.height = Math.max(1280, footerY + 64);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not create the poster image.");
   const W = canvas.width, H = canvas.height;
@@ -111,7 +115,7 @@ async function renderSharePoster(data: Data): Promise<Blob> {
   // Festive corner ornaments and header.
   ctx.globalAlpha = .14; ctx.strokeStyle = "#00deee"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(1010, 80, 190, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = "#dbb65d"; ctx.beginPath(); ctx.arc(80, 2250, 230, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = "#dbb65d"; ctx.beginPath(); ctx.arc(80, H - 30, 230, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
   text("LAKESHORE BEARS  ·  HOLIDAY SPIRIT SURVIVOR", 62, 78, "700 18px Arial", "#dfc77f");
   if (demo) { roundRect(770, 42, 245, 44, 22, "#c34550"); text("SAMPLE DATA · NOT REAL", 790, 71, "700 14px Arial", "#fff8e8"); }
   text("DAILY GAME UPDATE", 62, 162, "700 15px Arial", "#8dd5d2");
@@ -140,14 +144,15 @@ async function renderSharePoster(data: Data): Promise<Blob> {
 
   text("THE FULL ROSTER", 62, 710, "700 16px Arial", "#dfc77f");
   text("Every entry, alive or eliminated", 62, 752, "500 31px Georgia", "#fff9e9");
-  const columnX = [62, 550], cardW = 468, cardGap = 12, colY = [790, 790];
+  const columnX = [62, 550], cardW = 468;
   groups.forEach(({ team, members }, index) => {
-    const column = index % 2, x = columnX[column], y = colY[column];
-    const cardH = 68 + members.length * 27;
+    const row = Math.floor(index / 2), column = index % 2, x = columnX[column];
+    const y = cardTop + rowHeights.slice(0, row).reduce((sum, height) => sum + height + cardGap, 0);
+    const cardH = rowHeights[row];
     const aliveCount = members.filter((entry) => entry.status === "active").length;
     const outCount = members.length - aliveCount;
     roundRect(x, y, cardW, cardH, 14, "#f7f3e5");
-    text(team.name, x + 18, y + 31, "700 17px Arial", "#153d39", cardW - 130);
+    text(team.name, x + 18, y + 31, "700 17px Arial", "#153d39", cardW - 168);
     text(`${aliveCount} IN  ·  ${outCount} OUT`, x + cardW - 126, y + 31, "700 10px Arial", outCount ? "#a43c46" : "#438576", 108);
     ctx.strokeStyle = "#e2e0d5"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 18, y + 43); ctx.lineTo(x + cardW - 18, y + 43); ctx.stroke();
     members.forEach((entry, memberIndex) => {
@@ -165,12 +170,12 @@ async function renderSharePoster(data: Data): Promise<Blob> {
         text("OUT", x + cardW - 57, rowY - 2, "800 10px Arial", "#a43c46", 28);
       }
     });
-    colY[column] += cardH + cardGap;
   });
-  const footerY = Math.min(H - 55, Math.max(colY[0], colY[1]) + 8);
   ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.beginPath(); ctx.moveTo(62, footerY - 28); ctx.lineTo(W - 62, footerY - 28); ctx.stroke();
   text("FULL LIVE STANDINGS", 62, footerY, "700 14px Arial", "#8dd5d2");
+  ctx.textAlign = "right";
   text(window.location.host, W - 62, footerY, "600 14px Arial", "#fff9e9");
+  ctx.textAlign = "left";
   return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not export the poster image.")), "image/png"));
 }
 
